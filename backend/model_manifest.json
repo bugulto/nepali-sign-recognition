@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "paths_relative_to": "MODEL_DIR",
+  "characters": {
+    "0": "क",
+    "1": "ख",
+    "2": "ग",
+    "3": "घ",
+    "4": "ङ",
+    "5": "च",
+    "6": "छ",
+    "7": "ज",
+    "8": "झ",
+    "9": "ञ",
+    "10": "ट",
+    "11": "ठ",
+    "12": "ड",
+    "13": "ढ",
+    "14": "ण",
+    "15": "त",
+    "16": "थ",
+    "17": "द",
+    "18": "ध",
+    "19": "न",
+    "20": "प",
+    "21": "फ",
+    "22": "ब",
+    "23": "भ",
+    "24": "म",
+    "25": "य",
+    "26": "र",
+    "27": "ल",
+    "28": "व",
+    "29": "श",
+    "30": "ष",
+    "31": "स",
+    "32": "ह",
+    "33": "क्ष",
+    "34": "त्र",
+    "35": "ज्ञ"
+  },
+  "models": {
+    "mobilenet_stage1": {
+      "name": "MobileNet Stage 1",
+      "input": "4_image_frames",
+      "target_hz": 5,
+      "checkpoint": "mobilenetv3_large_stage1_images36/best.pt",
+      "sha256": "cfe44e77b7437c641e124d075575c9fdc12cfbe19d0af60512577afa47c3cf49",
+      "weights_key": "model_state_dict",
+      "preprocessing": {
+        "color_space": "RGB",
+        "resize": [
+          224,
+          224
+        ],
+        "resize_interpolation": "PIL bilinear",
+        "scale": "uint8 / 255",
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "crop": "full image resize; app hand ROI requires live verification",
+        "mirror": false,
+        "evaluation_dtype": "float32",
+        "input_layout": "B,C,H,W",
+        "aggregation": "arithmetic mean of 4 frame softmax probability vectors",
+        "frames_per_prediction": 4
+      },
+      "source": "cv_final/runs/mobilenetv3_large/exp01_all36/stage1_images36_20261220_182415_099894/checkpoints/best.pt"
+    },
+    "mobilenet_stage2": {
+      "name": "MobileNet Stage 2",
+      "input": "4_image_frames",
+      "target_hz": 5,
+      "checkpoint": "mobilenetv3_large_stage2_images35_to_video36/mobilenet_stage2_best.pth",
+      "sha256": "73e49f2e360da4ba9d4866fd24230f77485a3ddc9ec4c68dd442dcb6d785b1fc",
+      "weights_key": "model",
+      "preprocessing": {
+        "color_space": "RGB",
+        "resize": [
+          224,
+          224
+        ],
+        "resize_interpolation": "PIL bilinear",
+        "scale": "uint8 / 255",
+        "mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "crop": "padded hand ROI; full ROI resize, no center crop",
+        "mirror": false,
+        "evaluation_dtype": "float32",
+        "input_layout": "B,C,H,W",
+        "aggregation": "arithmetic mean of 4 frame softmax probability vectors",
+        "frames_per_prediction": 4
+      },
+      "source": "results/mn_stage2/mobilenet_stage2/mobilenet_stage2_best.pth"
+    },
+    "landmark_svm": {
+      "name": "Landmark SVM",
+      "input": "21_xyz_landmarks",
+      "target_hz": 10,
+      "checkpoint": "landmark_svm/landmark_svm_rbf.joblib",
+      "sha256": "6c1705b48b7c11a3eec916047b89cf8d7dc3330acba323620588f47da38bada1",
+      "weights_key": "model",
+      "preprocessing": {
+        "input_shape": [
+          1,
+          63
+        ],
+        "coordinate_order": [
+          "x_0",
+          "y_0",
+          "z_0",
+          "x_1",
+          "y_1",
+          "z_1",
+          "x_2",
+          "y_2",
+          "z_2",
+          "x_3",
+          "y_3",
+          "z_3",
+          "x_4",
+          "y_4",
+          "z_4",
+          "x_5",
+          "y_5",
+          "z_5",
+          "x_6",
+          "y_6",
+          "z_6",
+          "x_7",
+          "y_7",
+          "z_7",
+          "x_8",
+          "y_8",
+          "z_8",
+          "x_9",
+          "y_9",
+          "z_9",
+          "x_10",
+          "y_10",
+          "z_10",
+          "x_11",
+          "y_11",
+          "z_11",
+          "x_12",
+          "y_12",
+          "z_12",
+          "x_13",
+          "y_13",
+          "z_13",
+          "x_14",
+          "y_14",
+          "z_14",
+          "x_15",
+          "y_15",
+          "z_15",
+          "x_16",
+          "y_16",
+          "z_16",
+          "x_17",
+          "y_17",
+          "z_17",
+          "x_18",
+          "y_18",
+          "z_18",
+          "x_19",
+          "y_19",
+          "z_19",
+          "x_20",
+          "y_20",
+          "z_20"
+        ],
+        "normalization": "float32: subtract wrist joint 0 xyz, divide by maximum Euclidean wrist-to-joint distance; flatten then cast float64",
+        "reject_scale_at_or_below": 1e-06,
+        "helper": "training/train_landmark_svm_rbf.py:normalize",
+        "mirror": false
+      },
+      "source": "cv_final/runs/landmark_svm/exp01_rbf_coordinates/landmarks36_20261220_190142_794825/landmark_svm_rbf.joblib"
+    },
+    "r2plus1d": {
+      "name": "R(2+1)D-18",
+      "input": "16_ordered_frames",
+      "target_hz": 1,
+      "checkpoint": "r2plus1d_18/r2plus1d_consonants_best.pth",
+      "sha256": "02c7d0ead0e3cb228d3703cdcd28523970b6ff2d962b943f313a75acf846b9ad",
+      "weights_key": "model",
+      "preprocessing": {
+        "color_space": "RGB",
+        "resize": [
+          112,
+          112
+        ],
+        "resize_interpolation": "PIL bilinear",
+        "scale": "uint8 / 255",
+        "mean": [
+          0.43216,
+          0.394666,
+          0.37645
+        ],
+        "std": [
+          0.22803,
+          0.22145,
+          0.216989
+        ],
+        "crop": "padded hand ROI; full ROI resize, no center crop",
+        "mirror": false,
+        "evaluation_dtype": "float32",
+        "input_layout": "B,C,T,H,W",
+        "frames_per_clip": 16,
+        "aggregation": "softmax of clip logits; frames in source order"
+      },
+      "source": "cv_final/runs/r2plus1d_18/imported_kaggle/consonants36_v2/r2plus1d_consonants_best.pth"
+    }
+  }
+}
