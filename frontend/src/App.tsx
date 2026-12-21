@@ -1,6 +1,7 @@
 import { useState } from "react";
 import PhotoWorkspace from "./components/PhotoWorkspace";
 import LetterGrid from "./components/LetterGrid";
+import LiveModelCard from "./components/LiveModelCard";
 import { useRecognition } from "./hooks/useRecognition";
 import {
   characters,
@@ -279,18 +280,24 @@ export default function App() {
           */}
             <div className="model-grid">
               {models.map((model, index) => {
-                const p = live.predictions[model.id];
+                const prediction = live.predictions[model.id];
                 const current =
                   live.running &&
                   live.hand &&
                   enabled[model.id] &&
-                  fresh(p, live.now);
+                  fresh(prediction, live.now);
                 const key = model.id.startsWith("mobilenet")
                   ? "image"
                   : model.id === "r2plus1d"
                     ? "video"
                     : "landmarks";
                 const failed = live.errors[key];
+                const requiredFrames =
+                  model.id === "r2plus1d"
+                    ? 16
+                    : model.id.startsWith("mobilenet")
+                      ? 4
+                      : 0;
                 const status = !enabled[model.id]
                   ? "Disabled"
                   : !live.running
@@ -301,127 +308,27 @@ export default function App() {
                         ? "Connection issue"
                         : current
                           ? "Live"
-                          : model.id === "r2plus1d" && live.buffer < 16
-                            ? `Buffering ${live.buffer}/16`
-                            : model.id.startsWith("mobilenet") &&
-                                live.buffer < 4
-                              ? `Buffering ${live.buffer}/4`
-                              : "Waiting for result";
-                const match = current && p?.class_id === selected;
+                          : live.buffer < requiredFrames
+                            ? `Buffering ${live.buffer}/${requiredFrames}`
+                            : "Waiting for result";
                 return (
-                  <article
+                  <LiveModelCard
                     key={model.id}
-                    className={`model-card ${!enabled[model.id] ? "disabled" : ""}`}
-                  >
-                    <div className="model-top">
-                      <span className="model-index">0{index + 1}</span>
-                      <label
-                        className="toggle"
-                        title={`Enable ${model.name} ${model.variant}`}
-                      >
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          aria-label={`${model.name} ${model.variant}`}
-                          checked={enabled[model.id]}
-                          onChange={(e) =>
-                            setEnabled({
-                              ...enabled,
-                              [model.id]: e.target.checked,
-                            })
-                          }
-                        />
-                        <span />
-                      </label>
-                    </div>
-                    <h3>
-                      {model.name} <span>{model.variant}</span>
-                    </h3>
-                    <p className="model-input">{model.input}</p>
-                    <div className="model-output">
-                      <span lang="ne" className="prediction-letter">
-                        {current ? p!.character : "—"}
-                      </span>
-                      <span className={`status-pill ${current ? "live" : ""}`}>
-                        {status}
-                      </span>
-                    </div>
-                    <div className="metric">
-                      <span>
-                        {model.id === "landmark_svm"
-                          ? "Decision score"
-                          : "Confidence"}
-                      </span>
-                      <strong>
-                        {current
-                          ? p!.score_type === "softmax"
-                            ? `${(p!.score * 100).toFixed(1)}%`
-                            : p!.score.toFixed(2)
-                          : "—"}
-                      </strong>
-                    </div>
-                    <div
-                      className={`confidence-track ${model.id === "landmark_svm" ? "margin-track" : ""}`}
-                    >
-                      <span
-                        style={{
-                          width:
-                            current && p!.score_type === "softmax"
-                              ? `${Math.max(0, Math.min(100, p!.score * 100))}%`
-                              : "0%",
-                        }}
-                      />
-                    </div>
-                    <div className="timing">
-                      <span>
-                        Model{" "}
-                        <b>
-                          {current ? `${p!.inference_ms.toFixed(0)} ms` : "—"}
-                        </b>
-                      </span>
-                      <span>
-                        Round trip{" "}
-                        <b>{current ? `${p!.roundTrip.toFixed(0)} ms` : "—"}</b>
-                      </span>
-                    </div>
-                    {guide && (
-                      <div className={`match ${match ? "yes" : ""}`}>
-                        {match
-                          ? `✓ Matches ${characters[selected]}`
-                          : `Practicing ${characters[selected]}`}
-                      </div>
-                    )}
-                    {failed && enabled[model.id] && (
-                      <p className="request-error" role="status">
-                        {failed}. Retrying with new input.
-                      </p>
-                    )}
-                    <details className="model-details">
-                      <summary>Model details</summary>
-                      <p>
-                        Target: up to {model.hz} predictions/sec. Actual rate
-                        depends on response time.
-                      </p>
-                      <dl>
-                        <div>
-                          <dt>Saved test accuracy</dt>
-                          <dd>{model.benchmark}</dd>
-                        </div>
-                        <div>
-                          <dt>Saved macro-F1</dt>
-                          <dd>{model.f1}</dd>
-                        </div>
-                      </dl>
-                      <p>{model.dataset}</p>
-                      <p>
-                        {model.id === "landmark_svm"
-                          ? "Decision scores are margins, not probabilities."
-                          : "Softmax confidence is uncalibrated."}{" "}
-                        Saved benchmarks are not live accuracy and are not all
-                        directly comparable.
-                      </p>
-                    </details>
-                  </article>
+                    model={model}
+                    index={index}
+                    enabled={enabled[model.id]}
+                    prediction={current ? prediction : undefined}
+                    status={status}
+                    failed={failed}
+                    selected={selected}
+                    guide={guide}
+                    onToggle={(checked) =>
+                      setEnabled((previous) => ({
+                        ...previous,
+                        [model.id]: checked,
+                      }))
+                    }
+                  />
                 );
               })}
             </div>

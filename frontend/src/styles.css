@@ -28,6 +28,10 @@ select {
 }
 button {
   cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+  color: inherit;
 }
 button:disabled {
   cursor: wait;
@@ -40,11 +44,6 @@ input:focus-visible {
   outline: 3px solid #74ac94;
   outline-offset: 4px;
 }
-button {
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
 a {
   color: inherit;
 }
@@ -53,9 +52,6 @@ h2,
 h3,
 p {
   margin: 0;
-}
-button {
-  color: inherit;
 }
 .app-shell {
   max-width: 1440px;
@@ -413,15 +409,6 @@ select {
   line-height: 1.7;
   color: var(--muted);
   margin-top: 14px;
-}
-.reference-details {
-  font-size: 10px;
-  margin-top: 12px;
-  color: var(--muted);
-  line-height: 1.7;
-}
-.reference-details p {
-  margin: 8px 0;
 }
 .results-section {
   margin-top: 36px;
@@ -825,9 +812,6 @@ footer svg {
   .model-output {
     min-height: 90px;
   }
-  .reference-details {
-    font-size: 11px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -935,12 +919,12 @@ footer svg {
     height: 25px;
   }
   .camera-empty h3 {
-    font-size: 19px;
+    font-size: 18px;
   }
   .camera-empty p {
-    margin: 7px 0 10px;
     font-size: 11px;
-    line-height: 1.5;
+    margin: 6px 0 9px;
+    line-height: 1.4;
   }
   .camera-empty .primary {
     padding: 8px 16px;
@@ -985,8 +969,8 @@ footer svg {
     padding: 7px 8px 0;
   }
   .practice-content {
-    padding: 10px 12px;
     min-width: 0;
+    padding: 8px 10px;
   }
   .select-label {
     font-size: 10px;
@@ -1001,29 +985,15 @@ footer svg {
     margin-top: 8px;
   }
   .letter-grid button {
-    font-size: 16px;
-    min-height: 26px;
     padding-top: 3px;
+    min-height: 23px;
+    line-height: 20px;
+    font-size: 15px;
   }
   .practice-note {
     margin-top: 7px;
     font-size: 10px;
     line-height: 1.5;
-  }
-  .reference-details {
-    margin-top: 7px;
-  }
-  .reference-details[open] {
-    position: absolute;
-    bottom: 10px;
-    left: 10px;
-    right: 10px;
-    background: #fff;
-    border: 1px solid var(--line);
-    padding: 12px;
-    border-radius: 6px;
-    z-index: 4;
-    box-shadow: 0 4px 16px #23352f15;
   }
   .results-section {
     margin-top: 0;
@@ -1141,33 +1111,14 @@ footer svg {
     width: 18px;
     height: 18px;
   }
-}
-@media (min-width: 1000px) and (min-height: 650px) {
   .camera-empty .camera-symbol,
   .camera-empty .privacy-note {
     display: none;
-  }
-  .camera-empty h3 {
-    font-size: 18px;
-  }
-  .camera-empty p {
-    margin: 6px 0 9px;
-    line-height: 1.4;
-  }
-  .practice-content {
-    padding: 8px 10px;
   }
   .practice-content .select-label,
   .practice-note {
     display: none;
   }
-  .letter-grid button {
-    min-height: 23px;
-    line-height: 20px;
-    font-size: 15px;
-  }
-}
-@media (min-width: 1000px) and (min-height: 650px) {
   /* The letter grid already provides the complete selector on desktop. */
   .practice-content select {
     display: none;
@@ -1186,16 +1137,12 @@ footer svg {
   }
   .model-top {
     margin-bottom: 4px;
-  }
-  .consensus-letter {
-    line-height: 1.1;
-  }
-}
-@media (min-width: 1000px) and (min-height: 650px) and (max-height: 740px) {
-  .model-top {
     position: absolute;
     right: 12px;
     top: 10px;
+  }
+  .consensus-letter {
+    line-height: 1.1;
   }
   .model-index {
     display: none;
@@ -1319,14 +1266,6 @@ html {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-}
-.photo-note {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.7;
-}
-.photo-upload > .photo-note {
-  padding: 0 18px 18px;
 }
 .photo-results {
   display: flex;

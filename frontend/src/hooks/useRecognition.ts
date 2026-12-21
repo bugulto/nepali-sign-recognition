@@ -6,10 +6,11 @@ import {
   type NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
 import { request } from "../lib/api";
+import { drawHandCrop, jpegBlob } from "../lib/handCrop";
 import {
   type Enabled,
   type ModelId,
-  type Prediction,
+  type PredictionResponse,
   type Predictions,
 } from "../lib/models";
 
@@ -42,7 +43,6 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
   const overlayRef = useRef(overlay);
   const controllers = useRef(new Set<AbortController>());
   const healthController = useRef<AbortController | null>(null);
-  const settingsVersion = JSON.stringify(enabled);
 
   async function connect() {
     healthController.current?.abort();
@@ -50,7 +50,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
     healthController.current = controller;
     setConnection("connecting");
     try {
-      const data = await request("/health", {
+      const data = await request<{ models_loaded: number }>("/health", {
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(90000),
@@ -89,7 +89,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
   useEffect(() => {
     enabledRef.current = enabled;
     clear();
-  }, [settingsVersion]);
+  }, [enabled]);
   useEffect(() => {
     overlayRef.current = overlay;
   }, [overlay]);
@@ -208,7 +208,6 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
     const last: Record<string, number> = {};
     const crop = document.createElement("canvas");
     crop.width = crop.height = 224;
-    const cropCtx = crop.getContext("2d")!;
     const tracking = document.createElement("canvas");
     const trackingCtx = tracking.getContext("2d")!;
     const dispatch = (
@@ -230,7 +229,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
       else
         body = JSON.stringify({ ...JSON.parse(body), request_id: requestId });
       const sent = performance.now();
-      void request(path, {
+      void request<PredictionResponse>(path, {
         method: "POST",
         body,
         ...(typeof body === "string"
@@ -251,7 +250,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
           const receivedAt = performance.now();
           setPredictions((previous) => {
             const next = { ...previous };
-            for (const result of data.results as Prediction[]) {
+            for (const result of data.results) {
               if (enabledRef.current[result.model])
                 next[result.model] = {
                   ...result,
@@ -352,47 +351,9 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
             }
             if (time - lastCrop >= 125) {
               lastCrop = time - ((time - lastCrop) % 125);
-              const xs = points.map((p) => p.x * v.videoWidth),
-                ys = points.map((p) => p.y * v.videoHeight);
-              const size =
-                Math.max(
-                  Math.max(...xs) - Math.min(...xs),
-                  Math.max(...ys) - Math.min(...ys),
-                ) * 1.45;
-              const x = (Math.max(...xs) + Math.min(...xs) - size) / 2,
-                y = (Math.max(...ys) + Math.min(...ys) - size) / 2;
-              cropCtx.fillStyle = "#808080";
-              cropCtx.fillRect(0, 0, 224, 224);
-              // Preserve square ROI and its padding at camera boundaries.
-              const sx = Math.max(0, x),
-                sy = Math.max(0, y),
-                sw = Math.min(v.videoWidth, x + size) - sx,
-                sh = Math.min(v.videoHeight, y + size) - sy;
-              if (size > 0 && sw > 0 && sh > 0) {
-                cropCtx.drawImage(
-                  v,
-                  sx,
-                  sy,
-                  sw,
-                  sh,
-                  ((sx - x) / size) * 224,
-                  ((sy - y) / size) * 224,
-                  (sw / size) * 224,
-                  (sh / size) * 224,
-                );
+              if (drawHandCrop(crop, v, v.videoWidth, v.videoHeight, points)) {
                 const capturedAt = performance.now();
-                // toBlob can wait for browser idle time behind synchronous tracking.
-                // A tiny 224px synchronous JPEG avoids starving the frame buffer.
-                const data = atob(
-                  crop.toDataURL("image/jpeg", 0.9).split(",")[1],
-                );
-                const bytes = Uint8Array.from(data, (char) =>
-                  char.charCodeAt(0),
-                );
-                latest = {
-                  blob: new Blob([bytes], { type: "image/jpeg" }),
-                  time: capturedAt,
-                };
+                latest = { blob: jpegBlob(crop), time: capturedAt };
                 frames = [...frames, latest].slice(-16);
                 setBuffer(frames.length);
                 if (frames.length > 1) {
@@ -413,13 +374,18 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
             ["mobilenet_stage1", "mobilenet_stage2"] as ModelId[]
           ).filter((id) => on[id]);
           if (
-            names.length && frames.length >= 4 && !busy.image &&
-            time - (last.image || 0) >= 200 && latest.time > lastImageFrame
+            names.length &&
+            frames.length >= 4 &&
+            !busy.image &&
+            time - (last.image || 0) >= 200 &&
+            latest.time > lastImageFrame
           ) {
             const body = new FormData();
-            frames.slice(-4).forEach((frame, i) =>
-              body.append("frames", frame.blob, `${i}.jpg`),
-            );
+            frames
+              .slice(-4)
+              .forEach((frame, i) =>
+                body.append("frames", frame.blob, `${i}.jpg`),
+              );
             names.forEach((id) => body.append("models", id));
             lastImageFrame = latest.time;
             dispatch("image", time, 200, "/predict/image", body, latest.time);

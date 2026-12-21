@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import { request } from "../lib/api";
-import { models, type Prediction } from "../lib/models";
+import { drawHandCrop, jpegBlob } from "../lib/handCrop";
+import {
+  models,
+  formatScore,
+  type Prediction,
+  type PredictionResponse,
+  type ModelId,
+} from "../lib/models";
 
 type Result = Prediction & { roundTrip: number };
-const photoModels = models.slice(0, 3);
+const photoModels = models.filter((model) => model.id !== "r2plus1d");
 
 export default function PhotoWorkspace({
   onAnalyze,
@@ -22,8 +29,10 @@ export default function PhotoWorkspace({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [results, setResults] = useState<Record<string, Result>>({});
-  const [failures, setFailures] = useState<Record<string, string>>({});
+  const [results, setResults] = useState<Partial<Record<ModelId, Result>>>({});
+  const [failures, setFailures] = useState<Partial<Record<ModelId, string>>>(
+    {},
+  );
   useEffect(
     () => () => {
       mounted.current = false;
@@ -111,44 +120,19 @@ export default function PhotoWorkspace({
             : "No hand found. Try a clearer photo showing the full hand.",
         );
       const points = found[0];
-      const w = source.naturalWidth,
-        h = source.naturalHeight;
-      const xs = points.map((p) => p.x * w),
-        ys = points.map((p) => p.y * h);
-      const size =
-        Math.max(
-          Math.max(...xs) - Math.min(...xs),
-          Math.max(...ys) - Math.min(...ys),
-        ) * 1.45;
-      const x = (Math.max(...xs) + Math.min(...xs) - size) / 2,
-        y = (Math.max(...ys) + Math.min(...ys) - size) / 2;
-      const sx = Math.max(0, x),
-        sy = Math.max(0, y),
-        sw = Math.min(w, x + size) - sx,
-        sh = Math.min(h, y + size) - sy;
-      if (size <= 0 || sw <= 0 || sh <= 0)
-        throw new Error("Could not prepare this hand. Try another photo.");
       const crop = document.createElement("canvas");
       crop.width = crop.height = 224;
-      const ctx = crop.getContext("2d")!;
-      ctx.fillStyle = "#808080";
-      ctx.fillRect(0, 0, 224, 224);
-      ctx.drawImage(
-        source,
-        sx,
-        sy,
-        sw,
-        sh,
-        ((sx - x) / size) * 224,
-        ((sy - y) / size) * 224,
-        (sw / size) * 224,
-        (sh / size) * 224,
-      );
-      const bytes = Uint8Array.from(
-        atob(crop.toDataURL("image/jpeg", 0.9).split(",")[1]),
-        (c) => c.charCodeAt(0),
-      );
-      const blob = new Blob([bytes], { type: "image/jpeg" });
+      if (
+        !drawHandCrop(
+          crop,
+          source,
+          source.naturalWidth,
+          source.naturalHeight,
+          points,
+        )
+      )
+        throw new Error("Could not prepare this hand. Try another photo.");
+      const blob = jpegBlob(crop);
       const body = new FormData();
       // Existing live endpoint requires four frames. Repeating a static crop
       // gives exactly the single-photo probabilities; no temporal gain claimed.
@@ -162,11 +146,11 @@ export default function PhotoWorkspace({
       async function predict(
         path: string,
         payload: FormData | string,
-        ids: string[],
+        ids: ModelId[],
       ) {
         const sent = performance.now();
         try {
-          const data = await request(path, {
+          const data = await request<PredictionResponse>(path, {
             method: "POST",
             body: payload,
             signal,
@@ -181,10 +165,7 @@ export default function PhotoWorkspace({
           setResults((previous) => ({
             ...previous,
             ...Object.fromEntries(
-              data.results.map((r: Prediction) => [
-                r.model,
-                { ...r, roundTrip },
-              ]),
+              data.results.map((r) => [r.model, { ...r, roundTrip }]),
             ),
           }));
         } catch (e) {
@@ -301,7 +282,6 @@ export default function PhotoWorkspace({
               {error}
             </p>
           )}
-
         </div>
         <div
           className="photo-results"
@@ -339,13 +319,7 @@ export default function PhotoWorkspace({
                           ? "Decision score"
                           : "Confidence"}
                       </dt>
-                      <dd>
-                        {result
-                          ? result.score_type === "softmax"
-                            ? `${(result.score * 100).toFixed(1)}%`
-                            : result.score.toFixed(2)
-                          : "—"}
-                      </dd>
+                      <dd>{formatScore(result)}</dd>
                     </div>
                     <div>
                       <dt>Model time</dt>

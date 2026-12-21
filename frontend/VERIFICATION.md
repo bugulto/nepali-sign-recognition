@@ -88,3 +88,23 @@ API upload; unsupported file types were rejected. The photo section fits
 390-pixel mobile width without horizontal overflow; no page errors occurred.
 Desktop layout was visually inspected. These checks do not establish live
 cloud accuracy; API responses were mocked.
+
+## Frontend cleanup — 2026-12-21
+
+Extracted LiveModelCard from the page and shared the hand-crop/JPEG helper
+between live and photo recognition. Shared score formatting and explicit API
+response types replace duplicate formatting and response casts. Removed styles
+for deleted UI and consolidated repeated rules without changing rule order.
+Strict builds now also reject unused TypeScript declarations.
+
+Production build, existing tests and git diff whitespace checks passed.
+Browser checks with actual MediaPipe and mocked API responses verified all
+four live cards, four-frame image requests, 16-frame video requests, model
+toggles, hand-loss request suppression and camera-track release. Photo checks
+verified three results, input validation, no-hand rejection and selection
+resets. No page errors occurred. The 36-letter grid fits desktop/mobile sizes.
+
+Compared computed styles before and after the CSS cleanup at seven viewports
+from 390×844 to 1920×1080, including expanded model details: zero differences.
+These checks use simulated camera input and mocked inference; they do not
+measure physical-webcam or deployed-model accuracy. Backend code is unchanged.

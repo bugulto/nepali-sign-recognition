@@ -50,6 +50,8 @@ export const models = [
     dataset: "NSL23 · 36 test clips; historical notebook result.",
   },
 ];
+export type Model = (typeof models)[number];
+
 export const characters = [
   "क",
   "ख",
@@ -95,12 +97,21 @@ export type Prediction = {
   score: number;
   score_type: "softmax" | "decision_score";
   inference_ms: number;
+};
+export type LivePrediction = Prediction & {
   capturedAt: number;
   receivedAt: number;
   roundTrip: number;
 };
-export type Predictions = Partial<Record<ModelId, Prediction>>;
-export const fresh = (p: Prediction | undefined, now: number) =>
+export type PredictionResponse = { request_id: string; results: Prediction[] };
+export type Predictions = Partial<Record<ModelId, LivePrediction>>;
+export function formatScore(prediction: Prediction | undefined) {
+  if (!prediction) return "—";
+  return prediction.score_type === "softmax"
+    ? `${(prediction.score * 100).toFixed(1)}%`
+    : prediction.score.toFixed(2);
+}
+export const fresh = (p: LivePrediction | undefined, now: number) =>
   p && now - p.capturedAt < (p.model === "r2plus1d" ? 3500 : 2000);
 export function consensus(
   predictions: Predictions,

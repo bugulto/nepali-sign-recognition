@@ -28,7 +28,7 @@ Fonts load from Google Fonts with local system fallbacks.
 ```bash
 npm run build
 npm run preview
-node --experimental-strip-types --test tests/consensus.test.ts
+npm test
 ```
 
 Deploy `dist/` to a static host with build command `npm ci && npm run build`.
@@ -67,9 +67,8 @@ Vite uses strict port 5173 to avoid silently starting on an unapproved origin.
   cancelled and results/buffer invalidated. A brief tracking dropout pauses
   requests immediately, without resetting an otherwise continuous clip. A hidden tab stops the camera;
   restart it when returning. No frames are stored by this frontend.
-- Combined prediction needs all four enabled and fresh, with at least three
-  agreeing class IDs. A 2–2 or 2–1–1 split is Uncertain. If a model is disabled,
-  individual results remain available, without a combined prediction.
+- Combined prediction is temporarily commented out at the user's request.
+  Its agreement helper and existing tests are retained for later use.
 - Image/SVM results expire two seconds after their source input; clip results
   expire after 3.5 seconds. This is simple freshness gating, not a calibrated
   temporal ensemble or a guarantee that the user held one gesture throughout.
@@ -100,3 +99,17 @@ or additional deployment are needed beyond the four-frame API already built.
 Selecting another file cancels pending requests and clears results. Individual
 endpoint failures do not hide successful results from the other endpoint.
 Photo results are independent of live model toggles and practice selection.
+
+## Code layout
+
+- `src/App.tsx`: live workspace, camera controls and practice guide.
+- `src/components/LiveModelCard.tsx`: one live model result and its details.
+- `src/components/PhotoWorkspace.tsx`: image selection and photo recognition.
+- `src/components/LetterGrid.tsx`: responsive consonant selector.
+- `src/hooks/useRecognition.ts`: camera, tracking, frame buffer and requests.
+- `src/lib/handCrop.ts`: shared live/photo crop and JPEG encoding.
+- `src/lib/models.ts`: class mapping, model metadata, result types and scores.
+- `src/lib/api.ts`: API URL and typed request helper.
+- `src/styles.css`: shared styles and responsive layouts.
+
+The build checks strict TypeScript types and unused declarations.
