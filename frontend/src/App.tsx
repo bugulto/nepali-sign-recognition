@@ -33,7 +33,9 @@ function Mark({ small = false }: { small?: boolean }) {
 }
 export default function App() {
   const [enabled, setEnabled] = useState<Enabled>(
-    Object.fromEntries(ids.map((id) => [id, true])) as Enabled,
+    Object.fromEntries(
+      ids.map((id) => [id, id !== "mobilenet_stage1"]),
+    ) as Enabled,
   );
   const [overlay, setOverlay] = useState(true);
   const [selected, setSelected] = useState(0);
@@ -79,8 +81,8 @@ export default function App() {
               <p className="eyebrow">THE LIVE WORKSPACE</p>
               <h1>A language in your hands.</h1>
               <p className="intro">
-                Explore Nepali consonants. Make a sign and see four models
-                interpret it.
+                Explore Nepali consonants. Make a sign and compare how the
+                models read it.
               </p>
             </div>
             <button
