@@ -12,7 +12,7 @@ import {
 } from "../lib/models";
 
 type Result = Prediction & { roundTrip: number };
-const sampleIds = [0, 1, 2, 4];
+const sampleIds = [5, 20, 33, 4];
 const photoModels = models.filter((model) => model.id !== "r2plus1d");
 
 export default function PhotoWorkspace({
