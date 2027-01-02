@@ -27,7 +27,7 @@ export const models = [
     benchmark: "72.22%",
     f1: "64.54%",
     dataset:
-      "NSL23 · 36 test clips; historical 16-frame probability averaging.",
+      "NSL23 · 36 test clips; test scores average probabilities over 16 frames.",
   },
   {
     id: ids[2],
@@ -47,7 +47,7 @@ export const models = [
     hz: 1,
     benchmark: "83.33%",
     f1: "78.24%",
-    dataset: "NSL23 · 36 test clips; historical notebook result.",
+    dataset: "NSL23 · 36 test clips; results recorded in the training notebook.",
   },
 ];
 export type Model = (typeof models)[number];
@@ -113,38 +113,3 @@ export function formatScore(prediction: Prediction | undefined) {
 }
 export const fresh = (p: LivePrediction | undefined, now: number) =>
   p && now - p.capturedAt < (p.model === "r2plus1d" ? 3500 : 2000);
-export function consensus(
-  predictions: Predictions,
-  enabled: Enabled,
-  now: number,
-) {
-  if (!ids.every((id) => enabled[id]))
-    return {
-      text: "Individual mode",
-      detail: "Enable all four models for a combined result.",
-      character: "",
-    };
-  const values = ids.map((id) => predictions[id]);
-  if (!values.every((p) => fresh(p, now)))
-    return {
-      text: "Waiting for results",
-      detail: "A fresh prediction from each model is needed.",
-      character: "",
-    };
-  const votes = new Map<number, number>();
-  values.forEach((p) =>
-    votes.set(p!.class_id, (votes.get(p!.class_id) || 0) + 1),
-  );
-  const [id, count] = [...votes.entries()].sort((a, b) => b[1] - a[1])[0];
-  return count >= 3
-    ? {
-        text: "Models agree",
-        detail: `${count} of 4 models predict this sign.`,
-        character: characters[id],
-      }
-    : {
-        text: "Uncertain",
-        detail: "Fewer than three models agree. Hold the sign steady.",
-        character: "",
-      };
-}

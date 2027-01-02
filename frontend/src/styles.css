@@ -425,49 +425,6 @@ select {
   letter-spacing: -0.7px;
   margin-top: 6px;
 }
-.consensus-panel {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  background: #e9eee4;
-  border: 1px solid #d9e0d0;
-  border-radius: 8px;
-  padding: 20px 24px;
-  margin-bottom: 18px;
-  min-height: 112px;
-}
-.consensus-letter {
-  font-family: "Noto Sans Devanagari", sans-serif;
-  font-size: 48px;
-  text-align: center;
-  min-width: 73px;
-  padding-top: 10px;
-  color: #2c5b46;
-  border-right: 1px solid #ccd6c5;
-  padding-right: 24px;
-}
-.consensus-panel h3 {
-  font-size: 17px;
-  font-weight: 550;
-  margin: 5px 0;
-}
-.consensus-panel p {
-  font-size: 12px;
-  color: #69765f;
-  line-height: 1.6;
-}
-.consensus-method {
-  margin-left: auto;
-  text-align: right;
-  font-size: 11px;
-  color: #4d6348;
-}
-.consensus-method span {
-  display: block;
-  font-size: 9px;
-  color: #7b8773;
-  margin-top: 5px;
-}
 .model-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -722,9 +679,6 @@ footer svg {
   .camera-empty h3 {
     font-size: 21px;
   }
-  .consensus-method {
-    display: none;
-  }
 }
 @media (max-width: 720px) {
   .app-shell {
@@ -780,21 +734,6 @@ footer svg {
   .model-card h3 > span {
     font-size: 8px;
     padding: 3px;
-  }
-  .consensus-panel {
-    padding: 17px;
-    gap: 14px;
-  }
-  .consensus-panel h3 {
-    font-size: 16px;
-  }
-  .consensus-panel p {
-    font-size: 11px;
-  }
-  .consensus-letter {
-    min-width: 53px;
-    padding-right: 13px;
-    font-size: 40px;
   }
   .section-heading > .small-label {
     font-size: 8px;
@@ -1009,28 +948,6 @@ footer svg {
     font-size: 17px;
     margin-top: 0;
   }
-  .consensus-panel {
-    min-height: 60px;
-    padding: 8px 16px;
-    margin-bottom: 9px;
-    gap: 16px;
-  }
-  .consensus-letter {
-    font-size: 31px;
-    min-width: 51px;
-    padding-right: 16px;
-    padding-top: 5px;
-  }
-  .consensus-panel h3 {
-    font-size: 14px;
-    margin: 3px 0;
-  }
-  .consensus-panel p {
-    font-size: 11px;
-  }
-  .consensus-panel .eyebrow {
-    font-size: 8px;
-  }
   .model-grid {
     gap: 12px;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1140,9 +1057,6 @@ footer svg {
     position: absolute;
     right: 12px;
     top: 10px;
-  }
-  .consensus-letter {
-    line-height: 1.1;
   }
   .model-index {
     display: none;
@@ -1394,4 +1308,24 @@ html {
     min-height: 0;
     margin-top: 0;
   }
+}
+
+.photo-samples {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+.photo-samples button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.photo-samples img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 3px;
 }

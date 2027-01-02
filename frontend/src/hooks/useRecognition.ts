@@ -36,6 +36,8 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef(0);
   const generation = useRef(0);
+  const cameraAttempt = useRef(0);
+  const detectorLoading = useRef<Promise<HandLandmarker> | null>(null);
   const active = useRef(false);
   const startingRef = useRef(false);
   const mounted = useRef(true);
@@ -43,24 +45,36 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
   const overlayRef = useRef(overlay);
   const controllers = useRef(new Set<AbortController>());
   const healthController = useRef<AbortController | null>(null);
+  const healthCheck = useRef<Promise<void> | null>(null);
+  const ready = useRef(false);
 
-  async function connect() {
-    healthController.current?.abort();
+  function connect() {
+    if (healthCheck.current) return healthCheck.current;
     const controller = new AbortController();
     healthController.current = controller;
+    ready.current = false;
+    clear();
     setConnection("connecting");
-    try {
-      const data = await request<{ models_loaded: number }>("/health", {
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(90000),
-        ]),
+    const check = request<{ models_loaded: number }>("/health", {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+    })
+      .then((data) => {
+        if (!controller.signal.aborted && mounted.current) {
+          ready.current = data.models_loaded === 4;
+          setConnection(ready.current ? "ready" : "error");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && mounted.current) setConnection("error");
+      })
+      .finally(() => {
+        if (healthController.current === controller) {
+          healthController.current = null;
+          healthCheck.current = null;
+        }
       });
-      if (!controller.signal.aborted && mounted.current)
-        setConnection(data.models_loaded === 4 ? "ready" : "error");
-    } catch {
-      if (!controller.signal.aborted && mounted.current) setConnection("error");
-    }
+    healthCheck.current = check;
+    return check;
   }
   function clear() {
     generation.current++;
@@ -73,6 +87,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
     setCaptureRate(0);
   }
   function stop() {
+    cameraAttempt.current++;
     active.current = false;
     startingRef.current = false;
     cancelAnimationFrame(raf.current);
@@ -104,8 +119,12 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
     return () => {
       mounted.current = false;
       healthController.current?.abort();
+      healthController.current = null;
+      healthCheck.current = null;
+      ready.current = false;
       stop();
       detector.current?.close();
+      detector.current = null;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visibility);
     };
@@ -116,48 +135,63 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
     startingRef.current = true;
     setStarting(true);
     setError("");
-    const attempt = generation.current;
+    const attempt = cameraAttempt.current;
+    const current = () => mounted.current && attempt === cameraAttempt.current;
+    let media: MediaStream | undefined;
+    void connect();
     try {
       if (!navigator.mediaDevices?.getUserMedia)
         throw new Error("Camera access requires HTTPS or localhost.");
       if (!detector.current) {
-        const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
-        const options = {
-          runningMode: "VIDEO" as const,
-          numHands: 2,
-          minHandDetectionConfidence: 0.6,
-          minHandPresenceConfidence: 0.6,
-          minTrackingConfidence: 0.6,
-        };
-        // Software-rendered WebGL can be much slower than CPU WASM.
-        const probe = document.createElement("canvas").getContext("webgl2");
-        const info = probe?.getExtension("WEBGL_debug_renderer_info");
-        const renderer = info
-          ? String(probe!.getParameter(info.UNMASKED_RENDERER_WEBGL))
-          : "software";
-        const hardwareGpu =
-          !!probe && !/swiftshader|llvmpipe|software/i.test(renderer);
-        probe?.getExtension("WEBGL_lose_context")?.loseContext();
-        try {
-          detector.current = await HandLandmarker.createFromOptions(vision, {
-            ...options,
-            baseOptions: {
-              modelAssetPath: "/mediapipe/hand_landmarker.task",
-              delegate: hardwareGpu ? "GPU" : "CPU",
-            },
-          });
-        } catch {
-          detector.current = await HandLandmarker.createFromOptions(vision, {
-            ...options,
-            baseOptions: {
-              modelAssetPath: "/mediapipe/hand_landmarker.task",
-              delegate: "CPU",
-            },
-          });
-        }
+        detectorLoading.current ??= (async () => {
+          const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+          const options = {
+            runningMode: "VIDEO" as const,
+            numHands: 2,
+            minHandDetectionConfidence: 0.6,
+            minHandPresenceConfidence: 0.6,
+            minTrackingConfidence: 0.6,
+          };
+          // Software-rendered WebGL can be much slower than CPU WASM.
+          const probe = document.createElement("canvas").getContext("webgl2");
+          const info = probe?.getExtension("WEBGL_debug_renderer_info");
+          const renderer = info
+            ? String(probe!.getParameter(info.UNMASKED_RENDERER_WEBGL))
+            : "software";
+          const hardwareGpu =
+            !!probe && !/swiftshader|llvmpipe|software/i.test(renderer);
+          probe?.getExtension("WEBGL_lose_context")?.loseContext();
+          let instance: HandLandmarker;
+          try {
+            instance = await HandLandmarker.createFromOptions(vision, {
+              ...options,
+              baseOptions: {
+                modelAssetPath: "/mediapipe/hand_landmarker.task",
+                delegate: hardwareGpu ? "GPU" : "CPU",
+              },
+            });
+          } catch {
+            instance = await HandLandmarker.createFromOptions(vision, {
+              ...options,
+              baseOptions: {
+                modelAssetPath: "/mediapipe/hand_landmarker.task",
+                delegate: "CPU",
+              },
+            });
+          }
+          if (!mounted.current) {
+            instance.close();
+            throw new Error("Camera startup cancelled.");
+          }
+          detector.current = instance;
+          return instance;
+        })().finally(() => {
+          detectorLoading.current = null;
+        });
+        await detectorLoading.current;
       }
-      if (!mounted.current || attempt !== generation.current) return;
-      const media = await navigator.mediaDevices.getUserMedia({
+      if (!current()) return;
+      media = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: "user",
           width: { ideal: 640 },
@@ -165,7 +199,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
         },
         audio: false,
       });
-      if (!mounted.current || attempt !== generation.current) {
+      if (!current()) {
         media.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -173,11 +207,12 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
       const v = video.current!;
       v.srcObject = media;
       await v.play();
-      if (!mounted.current || attempt !== generation.current) {
+      if (!current()) {
         media.getTracks().forEach((t) => t.stop());
         return;
       }
       media.getVideoTracks()[0].onended = () => {
+        if (!current()) return;
         stop();
         setError("The camera disconnected. Reconnect it and try again.");
       };
@@ -185,11 +220,16 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
       setRunning(true);
       loop();
     } catch (e) {
-      stop();
-      setError(e instanceof Error ? e.message : "Could not start the camera.");
+      media?.getTracks().forEach((track) => track.stop());
+      if (current()) {
+        stop();
+        setError(e instanceof Error ? e.message : "Could not start the camera.");
+      }
     } finally {
-      startingRef.current = false;
-      if (mounted.current) setStarting(false);
+      if (current()) {
+        startingRef.current = false;
+        setStarting(false);
+      }
     }
   }
 
@@ -218,7 +258,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
       body: FormData | string,
       capturedAt: number,
     ) => {
-      if (busy[key] || time - (last[key] || 0) < interval) return;
+      if (!ready.current || busy[key] || time - (last[key] || 0) < interval) return;
       busy[key] = true;
       last[key] = time;
       const epoch = generation.current;
@@ -268,11 +308,16 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
             active.current &&
             epoch === generation.current &&
             !controller.signal.aborted
-          )
-            setErrors((previous) => ({
-              ...previous,
-              [key]: e instanceof Error ? e.message : "Request failed",
-            }));
+          ) {
+            if (e instanceof Error && e.name === "TimeoutError") {
+              void connect();
+            } else {
+              setErrors((previous) => ({
+                ...previous,
+                [key]: e instanceof Error ? e.message : "Request failed",
+              }));
+            }
+          }
         })
         .finally(() => {
           busy[key] = false;
@@ -369,7 +414,7 @@ export function useRecognition(enabled: Enabled, overlay: boolean) {
           }
         }
         const on = enabledRef.current;
-        if (found && latest && time - latest.time < 2000) {
+        if (ready.current && found && latest && time - latest.time < 2000) {
           const names = (
             ["mobilenet_stage1", "mobilenet_stage2"] as ModelId[]
           ).filter((id) => on[id]);

@@ -5,7 +5,6 @@ import LiveModelCard from "./components/LiveModelCard";
 import { useRecognition } from "./hooks/useRecognition";
 import {
   characters,
-  // consensus, // Combined prediction is temporarily hidden.
   fresh,
   ids,
   models,
@@ -39,7 +38,6 @@ export default function App() {
   const [overlay, setOverlay] = useState(true);
   const [selected, setSelected] = useState(0);
   const live = useRecognition(enabled, overlay);
-  // const combined = consensus(live.predictions, enabled, live.now);
   const [guide, setGuide] = useState(true);
   const enabledCount = ids.filter((id) => enabled[id]).length;
   return (
@@ -93,6 +91,11 @@ export default function App() {
               <span aria-hidden="true">◫</span> Practice guide
             </button>
           </div>
+          {live.connection === "connecting" && (
+            <div className="notice" role="status">
+              Waking up the models. This can take about 30 seconds.
+            </div>
+          )}
           {live.connection === "error" && (
             <div className="notice" role="alert">
               The recognition service could not be reached. Check your
@@ -168,15 +171,10 @@ export default function App() {
                 <button
                   className="secondary"
                   onClick={() =>
-                    live.running ? live.stop() : void live.start()
+                    live.running || live.starting ? live.stop() : void live.start()
                   }
-                  disabled={live.starting}
                 >
-                  {live.starting
-                    ? "Starting…"
-                    : live.running
-                      ? "Stop camera"
-                      : "Start camera"}
+                  {live.running || live.starting ? "Stop camera" : "Start camera"}
                 </button>
               </div>
               {live.error && (
@@ -227,6 +225,11 @@ export default function App() {
                     ))}
                   </select>
                   <LetterGrid selected={selected} onSelect={setSelected} />
+                  {selected === 27 && (
+                    <p className="inline-error" role="note">
+                      Stage 1 learned a different pose for ल and may misread it as छ.
+                    </p>
+                  )}
                   <p className="practice-note">
                     Match the hand shape, then hold it steady. The selected
                     letter never influences predictions.
@@ -248,36 +251,6 @@ export default function App() {
                 {enabledCount} OF 4 MODELS ENABLED
               </span>
             </div>
-            {/* Combined prediction temporarily hidden.
-          <div className="consensus-panel" aria-live="polite">
-            <div className="consensus-letter" lang="ne">
-              {live.running && live.hand && combined.character
-                ? combined.character
-                : "—"}
-            </div>
-            <div>
-              <span className="eyebrow">COMBINED PREDICTION</span>
-              <h3>
-                {!live.running
-                  ? "Ready when you are"
-                  : !live.hand
-                    ? "Waiting for your hand"
-                    : combined.text}
-              </h3>
-              <p>
-                {!live.running
-                  ? "Start the camera to see a live result."
-                  : !live.hand
-                    ? "Show one complete hand to begin."
-                    : combined.detail}
-              </p>
-            </div>
-            <div className="consensus-method">
-              3-of-4 agreement
-              <span>Fresh results only · no confidence averaging</span>
-            </div>
-          </div>
-          */}
             <div className="model-grid">
               {models.map((model, index) => {
                 const prediction = live.predictions[model.id];
@@ -302,15 +275,19 @@ export default function App() {
                   ? "Disabled"
                   : !live.running
                     ? "Camera off"
-                    : !live.hand
-                      ? "Waiting for hand"
-                      : failed
-                        ? "Connection issue"
-                        : current
-                          ? "Live"
-                          : live.buffer < requiredFrames
-                            ? `Buffering ${live.buffer}/${requiredFrames}`
-                            : "Waiting for result";
+                    : live.connection !== "ready"
+                      ? live.connection === "connecting"
+                        ? "Connecting"
+                        : "Service unavailable"
+                      : !live.hand
+                        ? "Waiting for hand"
+                        : failed
+                          ? "Connection issue"
+                          : current
+                            ? "Live"
+                            : live.buffer < requiredFrames
+                              ? `Buffering ${live.buffer}/${requiredFrames}`
+                              : "Waiting for result";
                 return (
                   <LiveModelCard
                     key={model.id}
