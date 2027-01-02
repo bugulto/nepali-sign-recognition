@@ -50,6 +50,7 @@ export default function LiveModelCard({
       </div>
       <h3>
         {model.name} <span>{model.variant}</span>
+        {model.id === "mobilenet_stage1" && <span>Still-photo baseline</span>}
       </h3>
       <p className="model-input">{model.input}</p>
       <div className="model-output">

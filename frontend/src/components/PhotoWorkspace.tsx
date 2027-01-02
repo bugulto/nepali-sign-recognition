@@ -4,6 +4,7 @@ import { request } from "../lib/api";
 import { drawHandCrop, jpegBlob } from "../lib/handCrop";
 import {
   models,
+  characters,
   formatScore,
   type Prediction,
   type PredictionResponse,
@@ -11,6 +12,7 @@ import {
 } from "../lib/models";
 
 type Result = Prediction & { roundTrip: number };
+const sampleIds = [5, 20, 33, 4];
 const photoModels = models.filter((model) => model.id !== "r2plus1d");
 
 export default function PhotoWorkspace({
@@ -24,6 +26,8 @@ export default function PhotoWorkspace({
   const controller = useRef<AbortController | null>(null);
   const image = useRef<HTMLImageElement>(null);
   const previewUrl = useRef("");
+  const selection = useRef(0);
+  const sampleController = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const [preview, setPreview] = useState("");
   const [name, setName] = useState("");
@@ -37,6 +41,7 @@ export default function PhotoWorkspace({
     () => () => {
       mounted.current = false;
       controller.current?.abort();
+      sampleController.current?.abort();
       detector.current?.close();
       URL.revokeObjectURL(previewUrl.current);
     },
@@ -45,6 +50,8 @@ export default function PhotoWorkspace({
 
   function select(file: File | undefined) {
     if (!file) return;
+    selection.current++;
+    sampleController.current?.abort();
     controller.current?.abort();
     setBusy(false);
     setResults({});
@@ -65,6 +72,27 @@ export default function PhotoWorkspace({
     previewUrl.current = URL.createObjectURL(file);
     setPreview(previewUrl.current);
     setName(file.name);
+  }
+
+  async function loadSample(id: number) {
+    const attempt = ++selection.current;
+    sampleController.current?.abort();
+    const current = new AbortController();
+    sampleController.current = current;
+    setError("");
+    try {
+      const response = await fetch(`/references/${String(id).padStart(2, "0")}.jpg`, {
+        signal: current.signal,
+      });
+      if (!response.ok) throw new Error("Could not load this sample. Try again.");
+      const blob = await response.blob();
+      if (mounted.current && attempt === selection.current) {
+        select(new File([blob], `Sample ${characters[id]}.jpg`, { type: blob.type }));
+      }
+    } catch {
+      if (mounted.current && attempt === selection.current && !current.signal.aborted)
+        setError("Could not load this sample. Try again.");
+    }
   }
 
   async function analyze() {
@@ -276,6 +304,20 @@ export default function PhotoWorkspace({
               {busy ? "Recognizing…" : "Recognize sign"}
               <span aria-hidden="true">↗</span>
             </button>
+          </div>
+          <div className="photo-samples">
+            <span className="small-label">Try a sample · training-set examples</span>
+            {sampleIds.map((id) => (
+              <button
+                key={id}
+                className="secondary"
+                aria-label={`Try training-set sample ${characters[id]}`}
+                onClick={() => void loadSample(id)}
+              >
+                <img src={`/references/${String(id).padStart(2, "0")}.jpg`} alt="" />
+                <span lang="ne">{characters[id]}</span>
+              </button>
+            ))}
           </div>
           {error && (
             <p className="photo-error" role="alert">
